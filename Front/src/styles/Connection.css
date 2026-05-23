@@ -1,0 +1,316 @@
+/* Page de Connexion */
+.connection-main {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: calc(100vh - 80px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.connection-container {
+  display: flex;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  max-width: 1000px;
+  width: 100%;
+  min-height: 500px;
+}
+
+/* Côté Gauche - Branding */
+.connection-brand {
+  flex: 1;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+  color: white;
+  text-align: center;
+}
+
+.brand-content h1 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem 0;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.brand-content > p {
+  font-size: 1.1rem;
+  margin: 0 0 3rem 0;
+  opacity: 0.95;
+}
+
+.brand-features {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  border:#f7f3f3 solid 5px;
+  padding: 1rem;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.brand-feature {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.brand-feature span {
+  font-size: 2rem;
+}
+
+.brand-feature p {
+  margin: 0;
+  font-size: 1rem;
+  text-align: left;
+  opacity: 0.9;
+}
+
+/* Côté Droit - Formulaire */
+.connection-form-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+}
+
+.form-wrapper {
+  width: 100%;
+  max-width: 400px;
+}
+
+.form-wrapper h2 {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem 0;
+  color: #333;
+}
+
+.form-subtitle {
+  color: #999;
+  font-size: 0.95rem;
+  margin: 0 0 2rem 0;
+}
+
+/* Alertes */
+.alert {
+  padding: 1rem;
+  border-radius: 10px;
+  margin-bottom: 1.5rem;
+  font-weight: 500;
+}
+
+.alert-error {
+  background: #fee;
+  color: #c33;
+  border-left: 4px solid #c33;
+}
+
+.alert-success {
+  background: #efe;
+  color: #3c3;
+  border-left: 4px solid #3c3;
+}
+
+/* Formulaire */
+form {
+  margin-bottom: 2rem;
+}
+
+.form-group {
+  margin-bottom: 1.5rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: #333;
+  font-size: 0.95rem;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #e0e0ff;
+  border-radius: 10px;
+  font-size: 1rem;
+  transition: all 0.3s;
+  box-sizing: border-box;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: #667eea;
+  background: #f8f9ff;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.form-group input::placeholder {
+  color: #ccc;
+}
+
+/* Bouton de soumission */
+.btn-submit {
+  width: 100%;
+  padding: 0.85rem;
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+}
+
+.btn-submit:active {
+  transform: translateY(0);
+}
+
+.btn-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+
+/* Footer du formulaire */
+.form-footer {
+  text-align: center;
+  margin: 1.5rem 0;
+}
+
+.form-footer p {
+  margin: 0;
+  color: #666;
+  font-size: 0.95rem;
+}
+
+.toggle-btn {
+  background: none;
+  border: none;
+  color: #667eea;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+  font-size: 0.95rem;
+  transition: color 0.2s;
+}
+
+.toggle-btn:hover {
+  color: #764ba2;
+}
+
+/* Divider */
+.form-divider {
+  text-align: center;
+  margin: 2rem 0 1.5rem 0;
+  color: #ccc;
+  position: relative;
+  font-size: 0.9rem;
+}
+
+.form-divider::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #e0e0ff;
+  z-index: 0;
+}
+
+.form-divider {
+  position: relative;
+  z-index: 1;
+  background: white;
+  padding: 0 1rem;
+  display: inline-block;
+  width: 100%;
+}
+
+/* Bouton démo */
+.btn-demo {
+  width: 100%;
+  padding: 0.85rem;
+  background: #f0f1ff;
+  color: #667eea;
+  border: 2px solid #667eea;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-demo:hover {
+  background: #667eea;
+  color: white;
+  transform: translateY(-2px);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .connection-container {
+    flex-direction: column;
+    min-height: auto;
+  }
+
+  .connection-brand {
+    padding: 2rem;
+    min-height: 200px;
+  }
+
+  .brand-content h1 {
+    font-size: 2rem;
+  }
+
+  .connection-form-container {
+    padding: 2rem 1.5rem;
+  }
+
+  .form-wrapper {
+    max-width: 100%;
+  }
+
+  .form-wrapper h2 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .connection-main {
+    padding: 1rem;
+  }
+
+  .connection-container {
+    border-radius: 15px;
+  }
+
+  .brand-content h1 {
+    font-size: 1.5rem;
+  }
+
+  .form-wrapper h2 {
+    font-size: 1.3rem;
+  }
+
+  .connection-form-container {
+    padding: 1.5rem 1rem;
+  }
+}
