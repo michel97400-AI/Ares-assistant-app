@@ -45,10 +45,21 @@ def init_db():
             conversation_id INTEGER NOT NULL,
             role TEXT NOT NULL,
             content TEXT NOT NULL,
+            image BLOB,
+            image_type TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
         )
     ''')
+    
+    # Ajouter les colonnes image et image_type si elles n'existent pas
+    cursor.execute("PRAGMA table_info(messages)")
+    columns = [column[1] for column in cursor.fetchall()]
+    
+    if 'image' not in columns:
+        cursor.execute('ALTER TABLE messages ADD COLUMN image BLOB')
+    if 'image_type' not in columns:
+        cursor.execute('ALTER TABLE messages ADD COLUMN image_type TEXT')
     
     conn.commit()
     conn.close()
@@ -110,14 +121,14 @@ def get_conversation_with_messages(conversation_id, user_id=None):
     conn.close()
     return conversation
 
-def add_message(conversation_id, role, content):
-    """Ajoute un message à une conversation"""
+def add_message(conversation_id, role, content, image_data=None, image_type=None):
+    """Ajoute un message à une conversation avec image optionnelle"""
     conn = get_db_connection()
     cursor = conn.cursor()
     
     cursor.execute(
-        'INSERT INTO messages (conversation_id, role, content) VALUES (?, ?, ?)',
-        (conversation_id, role, content)
+        'INSERT INTO messages (conversation_id, role, content, image, image_type) VALUES (?, ?, ?, ?, ?)',
+        (conversation_id, role, content, image_data, image_type)
     )
     
     # Mettre à jour le timestamp de la conversation

@@ -6,6 +6,7 @@ import os
 import requests
 import json
 import re
+import base64
 from datetime import datetime, timedelta
 from flask import send_from_directory
 
@@ -56,13 +57,6 @@ def clean_reasoning_output(text):
     text = text.strip()
     
     return text
-
-@app.route('/', defaults={'path': ''})
-@app.route('/<path:path>')
-def serve_react(path):
-    if path and os.path.exists(os.path.join('static', path)):
-        return send_from_directory('static', path)
-    return send_from_directory('static', 'index.html')
 
 @app.route('/', methods=['GET'])
 def root():
@@ -359,6 +353,202 @@ def send_message():
     except Exception as e:
         print(f"Erreur: {str(e)}")
         return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+@app.route('/api/chat/message-with-image', methods=['POST'])
+def send_message_with_image():
+    """
+    Envoie un message avec une image à LM Studio
+    """
+    try:
+        # Récupérer les fichiers et données
+        if 'image' not in request.files:
+            return jsonify({"detail": "Aucune image fournie"}), 400
+        
+        image_file = request.files['image']
+        if image_file.filename == '':
+            return jsonify({"detail": "Aucune image sélectionnée"}), 400
+        
+        # Récupérer les paramètres du formulaire
+        try:
+            conversation_id_str = request.form.get('conversation_id', '')
+            conversation_id = int(conversation_id_str) if conversation_id_str else None
+        except (ValueError, TypeError):
+            conversation_id = None
+        
+        try:
+            messages_json = request.form.get('messages', '[]')
+            messages = json.loads(messages_json)
+        except json.JSONDecodeError as e:
+            return jsonify({"detail": f"Format JSON invalide: {str(e)}"}), 400
+        
+        temperature = float(request.form.get('temperature', TEMPERATURE))
+        max_tokens = int(request.form.get('max_tokens', MAX_TOKENS))
+        model = request.form.get('model', MODEL_NAME)
+        
+        if not messages or messages[-1].get('role') != 'user':
+            return jsonify({"detail": "Le dernier message doit être de l'utilisateur"}), 400
+        
+        user_message_content = messages[-1].get('content')
+        
+        # Lire l'image en binaire
+        image_data = image_file.read()
+        content_type = image_file.content_type or 'image/jpeg'
+        
+        # Sauvegarder le message utilisateur dans la DB avec l'image
+        if conversation_id:
+            add_message(conversation_id, 'user', user_message_content, image_data, content_type)
+        
+        # Récupérer le nom de l'utilisateur connecté si disponible
+        user_id = session.get('user_id')
+        user_name = None
+        if user_id:
+            user = get_user_by_id(user_id)
+            if user:
+                user_name = user['email'].split('@')[0].capitalize()
+        
+        # Personnaliser le prompt système
+        if user_name:
+            system_content = f"Tu es Arés, un assistant IA intelligent et bienveillant. Tu t'adresses à {user_name}. Tu réponds toujours en français de manière claire et utile."
+        else:
+            system_content = "Tu es Arés, un assistant IA intelligent et bienveillant. Tu réponds toujours en français de manière claire et utile."
+        
+        system_prompt = {
+            "role": "system",
+            "content": system_content
+        }
+        
+        # Construire le message utilisateur avec l'image (format OpenAI compatible)
+        # Encoder l'image en base64 pour LM Studio
+        image_base64 = base64.b64encode(image_data).decode('utf-8')
+        
+        user_message_with_image = {
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "text": user_message_content
+                },
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:{content_type};base64,{image_base64}"
+                    }
+                }
+            ]
+        }
+        
+        # Préparer le payload pour LM Studio
+        payload_messages = [system_prompt]
+        
+        # Ajouter les messages précédents (sans les images)
+        for msg in messages[:-1]:
+            payload_messages.append({
+                "role": msg.get("role"),
+                "content": msg.get("content")
+            })
+        
+        # Ajouter le message avec l'image
+        payload_messages.append(user_message_with_image)
+        
+        payload = {
+            "model": model,
+            "messages": payload_messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": False
+        }
+        
+        headers = {
+            "Authorization": f"Bearer {LM_STUDIO_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        
+        print(f"DEBUG: Envoi à LM Studio avec image")
+        print(f"DEBUG: Model: {model}")
+        
+        # Appel à LM Studio
+        response = requests.post(
+            f"{LM_STUDIO_API_URL}/chat/completions",
+            json=payload,
+            headers=headers,
+            timeout=60
+        )
+        
+        if response.status_code != 200:
+            error_detail = f"LM Studio error ({response.status_code}): {response.text[:500]}"
+            print(f"DEBUG: {error_detail}")
+            return jsonify({"detail": error_detail}), response.status_code
+        
+        data = response.json()
+        ai_response = data["choices"][0]["message"]["content"]
+        
+        # Nettoyer la réponse si elle contient du reasoning
+        ai_response = clean_reasoning_output(ai_response)
+        
+        # Sauvegarder la réponse du bot dans la DB
+        if conversation_id:
+            add_message(conversation_id, 'assistant', ai_response)
+        
+        return jsonify({
+            "response": ai_response,
+            "model": model
+        })
+        
+    except requests.exceptions.ConnectionError as e:
+        print(f"Erreur connection: {str(e)}")
+        return jsonify({
+            "detail": "LM Studio n'est pas accessible. Vérifiez que le serveur est démarré sur http://localhost:1234"
+        }), 503
+    except requests.exceptions.Timeout:
+        print("Erreur: Timeout LM Studio")
+        return jsonify({
+            "detail": "LM Studio a mis trop de temps à répondre (timeout)"
+        }), 503
+    except Exception as e:
+        print(f"Erreur dans send_message_with_image: {type(e).__name__}: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+@app.route('/api/messages/<int:message_id>/image')
+def get_message_image(message_id):
+    """Récupère l'image d'un message"""
+    try:
+        from database import get_db_connection
+        
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        cursor.execute(
+            'SELECT image, image_type FROM messages WHERE id = ?',
+            (message_id,)
+        )
+        row = cursor.fetchone()
+        conn.close()
+        
+        if not row or not row['image']:
+            return jsonify({"detail": "Image non trouvée"}), 404
+        
+        # Retourner l'image binaire
+        return send_from_directory.__wrapped__(
+            request.environ['werkzeug.request'],
+            None
+        ) or app.response_class(
+            response=row['image'],
+            status=200,
+            mimetype=row['image_type'] or 'image/jpeg'
+        )
+    except Exception as e:
+        print(f"Erreur: {str(e)}")
+        return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+# Routes catch-all pour servir React (doit être APRÈS toutes les routes API)
+@app.route('/', defaults={'path': ''})
+@app.route('/<path:path>')
+def serve_react(path):
+    if path and os.path.exists(os.path.join('static', path)):
+        return send_from_directory('static', path)
+    return send_from_directory('static', 'index.html')
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=False)

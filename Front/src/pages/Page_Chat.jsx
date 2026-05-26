@@ -22,7 +22,10 @@ export default function Chat() {
     const [error, setError] = useState(null);
     const [isConnected, setIsConnected] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [selectedImage, setSelectedImage] = useState(null);
+    const [previewUrl, setPreviewUrl] = useState(null);
     const messagesEndRef = useRef(null);
+    const fileInputRef = useRef(null);
     const isInitializedRef = useRef(false);
 
     // Vérifier la connexion au backend et charger les conversations
@@ -173,11 +176,28 @@ export default function Chat() {
                 setCurrentConversation(conversation);
                 
                 // Convertir les messages de la BD au format frontend
-                const formattedMessages = (conversation.messages || []).map((msg, index) => ({
-                    id: index + 1,
-                    text: msg.content,
-                    sender: msg.role === 'user' ? 'user' : 'bot'
-                }));
+                const formattedMessages = (conversation.messages || []).map((msg, index) => {
+                    let text = msg.content;
+                    let image = undefined;
+                    
+                    // Essayer de parser le contenu comme JSON (avec image encodée)
+                    try {
+                        const parsed = JSON.parse(msg.content);
+                        if (parsed.text && parsed.image) {
+                            text = parsed.text;
+                            image = parsed.image;
+                        }
+                    } catch {
+                        // Ce n'est pas du JSON avec image, c'est juste du texte
+                    }
+                    
+                    return {
+                        id: index + 1,
+                        text: text,
+                        sender: msg.role === 'user' ? 'user' : 'bot',
+                        image: image
+                    };
+                });
                 
                 setMessages(formattedMessages);
                 setInputValue('');
@@ -221,10 +241,44 @@ export default function Chat() {
         scrollToBottom();
     }, [messages]);
 
+    const handleImageSelect = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        // Vérifier que c'est une image
+        if (!file.type.startsWith('image/')) {
+            setError('Veuillez sélectionner une image valide');
+            return;
+        }
+
+        // Limiter la taille à 5MB
+        if (file.size > 5 * 1024 * 1024) {
+            setError('L\'image ne doit pas dépasser 5MB');
+            return;
+        }
+
+        setSelectedImage(file);
+
+        // Créer un preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            setPreviewUrl(e.target?.result);
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const clearImage = () => {
+        setSelectedImage(null);
+        setPreviewUrl(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
     const handleSendMessage = async (e) => {
         e.preventDefault();
         
-        if (!inputValue.trim()) return;
+        if (!inputValue.trim() && !selectedImage) return;
 
         if (!isConnected) {
             setError('Serveur non connecté. Relancez le backend Python.');
@@ -240,52 +294,88 @@ export default function Chat() {
         const userMessage = {
             id: messages.length + 1,
             text: inputValue,
-            sender: 'user'
+            sender: 'user',
+            image: previewUrl
         };
 
         const newMessages = [...messages, userMessage];
         setMessages(newMessages);
         setInputValue('');
+        clearImage();
         setIsLoading(true);
         setError(null);
 
         try {
-            // Construire l'historique complet avec tous les messages
+            // Construire l'historique complet avec tous les messages (sans les images dans le JSON)
             const messageHistory = newMessages
                 .map(msg => ({
                     role: msg.sender === 'user' ? 'user' : 'assistant',
                     content: msg.text
                 }));
 
-            // Appel au backend
-            const response = await fetch(`${API_BASE_URL}/api/chat/message`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    conversation_id: currentConversation?.id || null, // 👈 null si non connecté
-                    messages: messageHistory,
-                    temperature: 0.7,
-                    max_tokens: 2000
-                })
-            });
+            // Si une image est sélectionnée, créer une requête avec FormData
+            if (selectedImage) {
+                const formData = new FormData();
+                formData.append('conversation_id', currentConversation?.id || '');
+                formData.append('messages', JSON.stringify(messageHistory));
+                formData.append('temperature', '0.7');
+                formData.append('max_tokens', '2000');
+                formData.append('image', selectedImage);
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.detail || 'Erreur du serveur');
+                console.log('Envoi du message avec image...');
+                const response = await fetch(`${API_BASE_URL}/api/chat/message-with-image`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                    throw new Error(errorData.detail || 'Erreur du serveur');
+                }
+
+                const data = await response.json();
+
+                // Ajouter la réponse du bot
+                const botMessage = {
+                    id: newMessages.length + 1,
+                    text: data.response,
+                    sender: 'bot'
+                };
+
+                setMessages(prev => [...prev, botMessage]);
+                setError(null);
+            } else {
+                // Appel standard sans image
+                const response = await fetch(`${API_BASE_URL}/api/chat/message`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        conversation_id: currentConversation?.id || null,
+                        messages: messageHistory,
+                        temperature: 0.7,
+                        max_tokens: 2000
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                    throw new Error(errorData.detail || 'Erreur du serveur');
+                }
+
+                const data = await response.json();
+
+                // Ajouter la réponse du bot
+                const botMessage = {
+                    id: newMessages.length + 1,
+                    text: data.response,
+                    sender: 'bot'
+                };
+
+                setMessages(prev => [...prev, botMessage]);
+                setError(null);
             }
-
-            const data = await response.json();
-
-            // Ajouter la réponse du bot
-            const botMessage = {
-                id: newMessages.length + 1,
-                text: data.response,
-                sender: 'bot'
-            };
-
-            setMessages(prev => [...prev, botMessage]);
-            setError(null);
 
         } catch (err) {
             console.error('Erreur:', err);
@@ -394,6 +484,11 @@ export default function Chat() {
                                 <div className="message-wrapper">
                                     {message.sender === 'bot' && <span className="bot-icon"></span>}
                                     <div className={`message-content ${message.sender}`}>
+                                        {message.image && (
+                                            <div className="message-image">
+                                                <img src={message.image} alt="Uploaded" />
+                                            </div>
+                                        )}
                                         {message.sender === 'bot' ? (
                                             <ReactMarkdown>{message.text}</ReactMarkdown>
                                         ) : (
@@ -422,14 +517,54 @@ export default function Chat() {
                     {/* Footer avec input */}
                     <div className="chat-footer">
                         <form className="chat-input-form" onSubmit={handleSendMessage}>
-                            <input 
-                                type="text"
-                                placeholder={isConnected ? "Écris ton message..." : "Serveur non connecté..."}
-                                value={inputValue}
-                                onChange={(e) => setInputValue(e.target.value)}
-                                disabled={isLoading || !isConnected}
-                                className="chat-input"
-                            />
+                            <div className="chat-input-wrapper">
+                                <input 
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleImageSelect}
+                                    style={{ display: 'none' }}
+                                    disabled={isLoading}
+                                />
+                                <button
+                                    type="button"
+                                    className="btn-attach-image"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={isLoading || !isConnected}
+                                    title="Ajouter une image"
+                                >
+                                    {selectedImage ? '+' : '+'}
+                                </button>
+                                {previewUrl && (
+                                    <div className="image-preview-inline">
+                                        <img src={previewUrl} alt="Preview" />
+                                        <button 
+                                            type="button"
+                                            className="btn-remove-image"
+                                            onClick={clearImage}
+                                            title="Supprimer l'image"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                )}
+                                <input 
+                                    type="text"
+                                    placeholder={isConnected ? "Écris ton message..." : "Serveur non connecté..."}
+                                    value={inputValue}
+                                    onChange={(e) => setInputValue(e.target.value)}
+                                    disabled={isLoading || !isConnected}
+                                    className="chat-input"
+                                />
+                                <button
+                                    type="submit"
+                                    className="send-btn"
+                                    disabled={isLoading || !isConnected || (!inputValue.trim() && !selectedImage)}
+                                    title="Envoyer"
+                                >
+                                    ➤
+                                </button>
+                            </div>
                         </form>
                         <div className="status-bar">
                             <div className={`connection-status ${isConnected ? 'connected' : 'disconnected'}`}>
