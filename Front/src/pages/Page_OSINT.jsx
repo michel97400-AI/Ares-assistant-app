@@ -2,10 +2,10 @@ import { useState } from 'react';
 import Header from "../composants/Header_comp";
 import '../styles/OSINT.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL;
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export default function OSINT() {
-    const [searchType, setSearchType] = useState('username'); // username, email, person
+    const [searchType, setSearchType] = useState('pseudo');
     const [searchQuery, setSearchQuery] = useState('');
     const [results, setResults] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -26,11 +26,9 @@ export default function OSINT() {
         try {
             const response = await fetch(`${API_BASE_URL}/api/osint/search`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    search_type: searchType,
+                    type: searchType,  // 👈 "type" pas "search_type"
                     query: searchQuery
                 })
             });
@@ -43,7 +41,6 @@ export default function OSINT() {
             const data = await response.json();
             setResults(data);
         } catch (err) {
-            console.error('Erreur:', err);
             setError(err.message || 'Erreur lors de la recherche');
         } finally {
             setIsLoading(false);
@@ -67,8 +64,8 @@ export default function OSINT() {
                                 <label>
                                     <input 
                                         type="radio" 
-                                        value="username" 
-                                        checked={searchType === 'username'}
+                                        value="pseudo" 
+                                        checked={searchType === 'pseudo'}
                                         onChange={(e) => setSearchType(e.target.value)}
                                     />
                                     <span>🔤 Pseudo</span>
@@ -97,7 +94,7 @@ export default function OSINT() {
                                 <input 
                                     type="text"
                                     placeholder={
-                                        searchType === 'username' ? 'Entrez un pseudo...' :
+                                        searchType === 'pseudo' ? 'Entrez un pseudo...' :
                                         searchType === 'email' ? 'Entrez un email...' :
                                         'Entrez un nom complet...'
                                     }
@@ -116,11 +113,7 @@ export default function OSINT() {
                             </div>
                         </form>
 
-                        {error && (
-                            <div className="error-message">
-                                ⚠️ {error}
-                            </div>
-                        )}
+                        {error && <div className="error-message">⚠️ {error}</div>}
                     </div>
 
                     {/* Résultats */}
@@ -134,92 +127,94 @@ export default function OSINT() {
 
                         {results && !isLoading && (
                             <div className="results-container">
-                                {searchType === 'username' && (
+
+                                {/* Résultats PSEUDO */}
+                                {searchType === 'pseudo' && (
                                     <div className="username-results">
-                                        <h2>Résultats pour le pseudo : <strong>{searchQuery}</strong></h2>
-                                        
+                                        <h2>Résultats pour : <strong>{searchQuery}</strong></h2>
                                         <div className="platforms-grid">
-                                            {results.platforms && Object.entries(results.platforms).map(([platform, found]) => (
-                                                <div key={platform} className={`platform-card ${found ? 'found' : 'not-found'}`}>
-                                                    <div className="platform-name">{platform}</div>
-                                                    <div className="platform-status">
-                                                        {found ? '✅ Trouvé' : '❌ Non trouvé'}
-                                                    </div>
-                                                    {found && found.url && (
-                                                        <a href={found.url} target="_blank" rel="noopener noreferrer" className="platform-link">
-                                                            Voir le profil →
-                                                        </a>
+                                            {results.results && results.results.map((item, idx) => (
+                                                <div key={idx} className={`platform-card ${item.found ? 'found' : 'not-found'}`}>
+                                                    <div className="platform-name">{item.platform}</div>
+                                                    
+                                                    {item.found === true && (
+                                                        <>
+                                                            <div className="platform-status">✅ Trouvé</div>
+                                                            {item.info && (
+                                                                <div className="platform-info">
+                                                                    {item.info.name !== 'N/A' && <p>👤 {item.info.name}</p>}
+                                                                    {item.info.bio !== 'N/A' && <p>📝 {item.info.bio}</p>}
+                                                                    <p>⭐ {item.info.followers} followers</p>
+                                                                    <p>📁 {item.info.public_repos} repos</p>
+                                                                </div>
+                                                            )}
+                                                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="platform-link">
+                                                                Voir le profil →
+                                                            </a>
+                                                        </>
+                                                    )}
+
+                                                    {item.found === false && (
+                                                        <div className="platform-status">❌ Non trouvé</div>
+                                                    )}
+
+                                                    {item.status && (
+                                                        <>
+                                                            <div className="platform-status">🔗 {item.status}</div>
+                                                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="platform-link">
+                                                                Vérifier →
+                                                            </a>
+                                                        </>
                                                     )}
                                                 </div>
                                             ))}
                                         </div>
+                                    </div>
+                                )}
 
-                                        <div className="summary">
-                                            <p><strong>Résumé :</strong> {results.found_count} compte(s) trouvé(s)</p>
+                                {/* Résultats EMAIL */}
+                                {searchType === 'email' && (
+                                    <div className="email-results">
+                                        <h2>Ressources pour : <strong>{searchQuery}</strong></h2>
+                                        <div className="platforms-grid">
+                                            {results.results && results.results.map((item, idx) => (
+                                                <div key={idx} className="platform-card">
+                                                    <div className="platform-name">{item.name}</div>
+                                                    {item.tip && <p className="platform-tip">💡 {item.tip}</p>}
+                                                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="platform-link">
+                                                        Ouvrir →
+                                                    </a>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
                                 )}
 
-                                {searchType === 'email' && (
-                                    <div className="email-results">
-                                        <h2>Informations pour : <strong>{searchQuery}</strong></h2>
-                                        
-                                        {results.found ? (
-                                            <div className="email-info">
-                                                <div className="info-item">
-                                                    <span className="label">Email :</span>
-                                                    <span className="value">{results.email}</span>
-                                                </div>
-                                                {results.associated_accounts && results.associated_accounts.length > 0 && (
-                                                    <>
-                                                        <div className="label">Comptes associés :</div>
-                                                        <div className="accounts-list">
-                                                            {results.associated_accounts.map((account, idx) => (
-                                                                <div key={idx} className="account-item">
-                                                                    <span className="platform">{account.platform}</span>
-                                                                    <span className="username">{account.username}</span>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    </>
-                                                )}
-                                            </div>
-                                        ) : (
-                                            <div className="no-results">
-                                                ❌ Aucune information trouvée pour cet email
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
+                                {/* Résultats PERSON */}
                                 {searchType === 'person' && (
                                     <div className="person-results">
-                                        <h2>Résultats pour : <strong>{searchQuery}</strong></h2>
+                                        <h2>Ressources pour : <strong>{searchQuery}</strong></h2>
                                         
-                                        {results.results && results.results.length > 0 ? (
-                                            <div className="person-list">
-                                                {results.results.map((person, idx) => (
-                                                    <div key={idx} className="person-card">
-                                                        <div className="person-info">
-                                                            <h3>{person.name}</h3>
-                                                            {person.description && <p>{person.description}</p>}
-                                                            {person.sources && (
-                                                                <div className="sources">
-                                                                    <span className="label">Sources :</span>
-                                                                    {person.sources.map((source, i) => (
-                                                                        <a key={i} href={source.url} target="_blank" rel="noopener noreferrer" className="source-link">
-                                                                            {source.name}
-                                                                        </a>
-                                                                    ))}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <div className="no-results">
-                                                ❌ Aucun résultat trouvé
+                                        <div className="platforms-grid">
+                                            {results.results?.sources && results.results.sources.map((source, idx) => (
+                                                <div key={idx} className="platform-card">
+                                                    <div className="platform-name">{source.name}</div>
+                                                    <p>{source.description}</p>
+                                                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="platform-link">
+                                                        Rechercher →
+                                                    </a>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        {results.results?.tips && (
+                                            <div className="tips-section">
+                                                <h3>💡 Conseils</h3>
+                                                <ul>
+                                                    {results.results.tips.map((tip, idx) => (
+                                                        <li key={idx}>{tip}</li>
+                                                    ))}
+                                                </ul>
                                             </div>
                                         )}
                                     </div>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../composants/Header_comp';
 import '../styles/Connection.css';
+import Cta from '../composants/Cta_comp';
+
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -183,7 +185,9 @@ export default function Connection() {
                         </div>
                     </div>
                 </div>
+                
             </main>
+            <Cta />
         </>
     );
 }

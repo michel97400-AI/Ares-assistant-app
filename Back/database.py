@@ -2,6 +2,7 @@ import sqlite3
 import json
 from datetime import datetime
 from pathlib import Path
+import base64
 
 DB_PATH = Path(__file__).parent / "conversations.db"
 
@@ -107,17 +108,29 @@ def get_conversation_with_messages(conversation_id, user_id=None):
     
     conversation = dict(conv_row)
     
-    # Vérifier les droits d'accès
     if user_id and conversation['user_id'] != user_id:
         conn.close()
         return None
     
+    # 👈 Ajouter image et image_type dans le SELECT
     cursor.execute(
-        'SELECT id, role, content, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at',
+        'SELECT id, role, content, image, image_type, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at',
         (conversation_id,)
     )
-    conversation['messages'] = [dict(row) for row in cursor.fetchall()]
     
+    messages = []
+    for row in cursor.fetchall():
+        msg = dict(row)
+        # Convertir l'image en base64 pour le frontend
+        if msg['image']:
+            img_base64 = base64.b64encode(msg['image']).decode('utf-8')
+            msg['image_url'] = f"data:{msg['image_type']};base64,{img_base64}"
+        else:
+            msg['image_url'] = None
+        del msg['image']  # Ne pas envoyer le binaire brut
+        messages.append(msg)
+    
+    conversation['messages'] = messages
     conn.close()
     return conversation
 

@@ -20,7 +20,8 @@ function Accueil() {
                         <p className="hero-subtitle">Votre assistant IA personnalisé</p>
                         <button className="btn-primary" onClick={handleStartChat}>Essayer maintenant</button>
                     </div>
-
+                    {/* 👈 Image sortie du hero-content */}
+                    <img src="/img_ia.png" alt="Ares Assistant" className="hero-image" />
                 </section>
 
                 {/* À propos */}
@@ -34,32 +35,26 @@ function Accueil() {
                     <h2>Fonctionnalités principales</h2>
                     <div className="features-grid">
                         <div className="feature-card">
-                            <div className="feature-icon">⚡</div>
                             <h3>Rapide et efficace</h3>
                             <p>Réponses instantanées optimisées pour vos besoins</p>
                         </div>
                         <div className="feature-card">
-                            <div className="feature-icon">🔒</div>
                             <h3>Sécurisé</h3>
                             <p>Vos données restent privées sur votre machine</p>
                         </div>
                         <div className="feature-card">
-                            <div className="feature-icon">🎯</div>
                             <h3>Précis</h3>
                             <p>IA intelligente capable de comprendre le contexte</p>
                         </div>
                         <div className="feature-card">
-                            <div className="feature-icon">💻</div>
                             <h3>Facile d'utilisation</h3>
                             <p>Interface intuitive et conviviale</p>
                         </div>
                         <div className="feature-card">
-                            <div className="feature-icon">🚀</div>
                             <h3>Évolutif</h3>
                             <p>Améliorations et mises à jour régulières</p>
                         </div>
                         <div className="feature-card">
-                            <div className="feature-icon">🌟</div>
                             <h3>Performant</h3>
                             <p>Optimisé pour tous les systèmes</p>
                         </div>

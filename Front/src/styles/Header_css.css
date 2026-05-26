@@ -1,6 +1,6 @@
 /* Header */
 header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #667eea 0%, #030303 100%);
   padding: 1rem 0;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   position: sticky;
@@ -10,9 +10,9 @@ header {
 }
 
 .header-container {
-  max-width: 1200px;
+  max-width: 1100px;
   margin: 0 auto;
-  padding: 0 2rem;
+  padding: 0.4rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -67,28 +67,65 @@ nav a:hover::after {
   width: 100%;
 }
 
-/* Bouton panier ou actions */
+/* Hauteur fixe pour les actions */
 .header-actions {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    height: 42px; /* 👈 hauteur fixe */
 }
 
-.header-actions button {
-  background-color: white;
-  color: #667eea;
-  border: none;
-  padding: 0.7rem 1.5rem;
-  border-radius: 25px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: all 0.3s ease;
+/* Bouton connexion — même hauteur que l'avatar */
+.btn-connexion {
+    height: 38px;
+    color: #667eea;
+    background: white;
+    border: none;
+    padding: 0 1rem;
+    border-radius: 25px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.3s ease;
 }
 
-.header-actions button:hover {
+.btn-connexion:hover {
   background-color: #ffd700;
-  transform: scale(1.05);
+  color: black;
+    
 }
+
+/* Avatar — hauteur fixe */
+.profile-btn {
+    position: relative;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    height: 38px; /* 👈 même hauteur */
+    display: flex;
+    align-items: center;
+}
+
+.profile-avatar {
+    width: 38px;
+    height: 38px; /* 👈 carré fixe */
+    border-radius: 40%;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: white;
+    font-weight: bold;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0; /* 👈 ne pas rétrécir */
+}
+
+/* Supprimer le style générique qui écrase */
+.header-actions button {
+    text-decoration: none;
+}
+
+
 
 /* Mobile Menu - Hamburger */
 .hamburger {
@@ -98,6 +135,100 @@ nav a:hover::after {
   cursor: pointer;
   color: white;
   font-size: 1.5rem;
+}
+
+/* Profil */
+.profile-wrapper {
+    position: relative;
+}
+
+
+.profile-avatar:hover {
+    opacity: 0.9;
+    background: linear-gradient(135deg, #6366f1, #c9b6f7);
+}
+
+.profile-status-dot {
+    position: absolute;
+    bottom: 1px;
+    right: 1px;
+    width: 10px;
+    height: 10px;
+    background: #22c55e;
+    border-radius: 50%;
+    border: 1px solid white;
+}
+
+/* Menu déroulant */
+.profile-dropdown {
+    position: absolute;
+    right: 0;
+    top: 48px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    min-width: 220px;
+    z-index: 1000;
+    overflow: hidden;
+}
+
+.profile-dropdown-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+}
+
+.profile-avatar-large {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: white;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.profile-email {
+    font-size: 13px;
+    color: #374151;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-divider {
+    border: none;
+    border-top: 1px solid #f3f4f6;
+    margin: 0;
+}
+
+.profile-dropdown-item {
+    width: 100%;
+    padding: 12px 16px;
+    background: none;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+    font-size: 14px;
+    color: #374151;
+    transition: background 0.15s;
+}
+
+.profile-dropdown-item:hover {
+    background: #f9fafb;
+}
+
+.profile-dropdown-item.logout {
+    color: #ef4444;
+}
+
+.profile-dropdown-item.logout:hover {
+    background: #fef2f2;
 }
 
 /* Responsive */

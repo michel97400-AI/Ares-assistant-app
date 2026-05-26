@@ -1,6 +1,5 @@
 /* Page de Connexion */
 .connection-main {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   min-height: calc(100vh - 80px);
   display: flex;
   align-items: center;
@@ -47,9 +46,9 @@
 .brand-features {
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
-  border:#f7f3f3 solid 5px;
-  padding: 1rem;
+  gap: 1.1rem;
+  border:#f7f3f3 solid 3px;
+  padding: 4rem;
   border-radius: 15px;
   background: rgba(255, 255, 255, 0.1);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);

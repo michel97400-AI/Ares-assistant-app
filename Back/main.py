@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, session
+from flask import Flask, request, jsonify, session, Blueprint
 from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -9,8 +9,10 @@ import re
 import base64
 from datetime import datetime, timedelta
 from flask import send_from_directory
+from osint_engine import perform_osint_search
 
 load_dotenv()
+
 
 from config import LM_STUDIO_API_URL, LM_STUDIO_API_KEY, MAX_TOKENS, TEMPERATURE, MODEL_NAME
 from database import (
@@ -26,6 +28,7 @@ from database import (
 )
 
 app = Flask(__name__)
+
 CORS(app, supports_credentials=True)
 
 # Configuration de la session
@@ -57,6 +60,14 @@ def clean_reasoning_output(text):
     text = text.strip()
     
     return text
+
+# Routes catch-all pour servir React (doit être APRÈS toutes les routes API)
+@app.route('/', defaults={'path': ''})
+@app.route('/<path:path>')
+def serve_react(path):
+    if path and os.path.exists(os.path.join('static', path)):
+        return send_from_directory('static', path)
+    return send_from_directory('static', 'index.html')
 
 @app.route('/', methods=['GET'])
 def root():
@@ -148,9 +159,11 @@ def login():
 
 @app.route('/api/auth/logout', methods=['POST'])
 def logout():
-    """Déconnecte l'utilisateur"""
     session.clear()
-    return jsonify({"message": "Déconnexion réussie"}), 200
+    response = jsonify({"message": "Déconnexion réussie"})
+    # Forcer l'expiration du cookie de session
+    response.delete_cookie('session')
+    return response, 200
 
 @app.route('/api/auth/me', methods=['GET'])
 def get_current_user():
@@ -541,14 +554,76 @@ def get_message_image(message_id):
     except Exception as e:
         print(f"Erreur: {str(e)}")
         return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+    
 
-# Routes catch-all pour servir React (doit être APRÈS toutes les routes API)
-@app.route('/', defaults={'path': ''})
-@app.route('/<path:path>')
-def serve_react(path):
-    if path and os.path.exists(os.path.join('static', path)):
-        return send_from_directory('static', path)
-    return send_from_directory('static', 'index.html')
+@app.route('/api/osint/search', methods=['POST'])
+def osint_search():
+    """Effectue une recherche OSINT"""
+    try:
+        data = request.get_json()
+        
+        if not data:
+            return jsonify({"detail": "Données invalides"}), 400
+        
+        search_type = data.get('type')
+        query = data.get('query', '').strip()
+        
+        if not search_type:
+            return jsonify({"detail": "Type de recherche requis (pseudo, email, person)"}), 400
+        
+        if not query:
+            return jsonify({"detail": "La requête ne peut pas être vide"}), 400
+        
+        results = perform_osint_search(search_type, query)
+        
+        if 'error' in results:
+            return jsonify({"detail": results['error']}), 400
+        
+        return jsonify(results), 200
+    
+    except Exception as e:
+        return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+@app.route('/api/osint/pseudo/<string:pseudo>', methods=['GET'])
+def search_pseudo(pseudo):
+    """Recherche un pseudo sur les plateformes"""
+    try:
+        if not pseudo.strip():
+            return jsonify({"detail": "Pseudo invalide"}), 400
+        
+        results = perform_osint_search("pseudo", pseudo)
+        return jsonify(results), 200
+    
+    except Exception as e:
+        return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+@app.route('/api/osint/email/<string:email>', methods=['GET'])
+def search_email(email):
+    """Recherche des infos sur un email"""
+    try:
+        if not email.strip() or '@' not in email:
+            return jsonify({"detail": "Email invalide"}), 400
+        
+        results = perform_osint_search("email", email)
+        return jsonify(results), 200
+    
+    except Exception as e:
+        return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+@app.route('/api/osint/person/<string:name>', methods=['GET'])
+def search_person(name):
+    """Recherche des infos sur une personne"""
+    try:
+        if not name.strip():
+            return jsonify({"detail": "Nom invalide"}), 400
+        
+        results = perform_osint_search("person", name)
+        return jsonify(results), 200
+    
+    except Exception as e:
+        return jsonify({"detail": f"Erreur serveur: {str(e)}"}), 500
+
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8000, debug=False)

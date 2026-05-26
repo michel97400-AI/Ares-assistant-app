@@ -176,28 +176,12 @@ export default function Chat() {
                 setCurrentConversation(conversation);
                 
                 // Convertir les messages de la BD au format frontend
-                const formattedMessages = (conversation.messages || []).map((msg, index) => {
-                    let text = msg.content;
-                    let image = undefined;
-                    
-                    // Essayer de parser le contenu comme JSON (avec image encodée)
-                    try {
-                        const parsed = JSON.parse(msg.content);
-                        if (parsed.text && parsed.image) {
-                            text = parsed.text;
-                            image = parsed.image;
-                        }
-                    } catch {
-                        // Ce n'est pas du JSON avec image, c'est juste du texte
-                    }
-                    
-                    return {
-                        id: index + 1,
-                        text: text,
-                        sender: msg.role === 'user' ? 'user' : 'bot',
-                        image: image
-                    };
-                });
+                const formattedMessages = (conversation.messages || []).map((msg, index) => ({
+                    id: index + 1,
+                    text: msg.content,
+                    sender: msg.role === 'user' ? 'user' : 'bot',
+                    image: msg.image_url || null // 👈 directement depuis image_url
+                }));
                 
                 setMessages(formattedMessages);
                 setInputValue('');
@@ -276,127 +260,119 @@ export default function Chat() {
     };
 
     const handleSendMessage = async (e) => {
-        e.preventDefault();
-        
-        if (!inputValue.trim() && !selectedImage) return;
+    e.preventDefault();
+    
+    if (!inputValue.trim() && !selectedImage) return;
 
-        if (!isConnected) {
-            setError('Serveur non connecté. Relancez le backend Python.');
-            return;
+    if (!isConnected) {
+        setError('Serveur non connecté. Relancez le backend Python.');
+        return;
+    }
+
+    if (!currentConversation) {
+        setError('Sélectionnez ou créez une conversation.');
+        return;
+    }
+
+    // Sauvegarder l'image avant le clear
+    const imageToSend = selectedImage;
+
+    // Ajouter le message de l'utilisateur
+    const userMessage = {
+        id: messages.length + 1,
+        text: inputValue,
+        sender: 'user',
+        image: previewUrl
+    };
+    
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
+    setInputValue('');
+    clearImage();
+    setIsLoading(true);
+    setError(null);
+
+    try {
+        // Construire l'historique complet sans les images
+        const messageHistory = newMessages.map(msg => ({
+            role: msg.sender === 'user' ? 'user' : 'assistant',
+            content: msg.text
+        }));
+
+        if (imageToSend) {
+            // Requête avec image via FormData
+            const formData = new FormData();
+            formData.append('conversation_id', currentConversation?.id || '');
+            formData.append('messages', JSON.stringify(messageHistory));
+            formData.append('temperature', '0.7');
+            formData.append('max_tokens', '2000');
+            formData.append('image', imageToSend); // ✅ imageToSend pas selectedImage
+
+            const response = await fetch(`${API_BASE_URL}/api/chat/message-with-image`, {
+                method: 'POST',
+                credentials: 'include',
+                body: formData
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                throw new Error(errorData.detail || 'Erreur du serveur');
+            }
+
+            const data = await response.json();
+            setMessages(prev => [...prev, {
+                id: newMessages.length + 1,
+                text: data.response,
+                sender: 'bot'
+            }]);
+
+        } else {
+            // Requête standard sans image
+            const response = await fetch(`${API_BASE_URL}/api/chat/message`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                    conversation_id: currentConversation?.id || null,
+                    messages: messageHistory,
+                    temperature: 0.7,
+                    max_tokens: 2000
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+                throw new Error(errorData.detail || 'Erreur du serveur');
+            }
+
+            const data = await response.json();
+            setMessages(prev => [...prev, {
+                id: newMessages.length + 1,
+                text: data.response,
+                sender: 'bot'
+            }]);
         }
 
-        if (!currentConversation) {
-            setError('Sélectionnez ou créez une conversation.');
-            return;
-        }
-
-        // Ajouter le message de l'utilisateur
-        const userMessage = {
-            id: messages.length + 1,
-            text: inputValue,
-            sender: 'user',
-            image: previewUrl
-        };
-
-        const newMessages = [...messages, userMessage];
-        setMessages(newMessages);
-        setInputValue('');
-        clearImage();
-        setIsLoading(true);
         setError(null);
 
-        try {
-            // Construire l'historique complet avec tous les messages (sans les images dans le JSON)
-            const messageHistory = newMessages
-                .map(msg => ({
-                    role: msg.sender === 'user' ? 'user' : 'assistant',
-                    content: msg.text
-                }));
+    } catch (err) {
+        console.error('Erreur:', err);
+        
+        setError(
+            err.message.includes('Failed to fetch')
+                ? 'Impossible de se connecter. Vérifiez que le backend est lancé.'
+                : err.message || 'Erreur lors de la communication avec le serveur.'
+        );
 
-            // Si une image est sélectionnée, créer une requête avec FormData
-            if (selectedImage) {
-                const formData = new FormData();
-                formData.append('conversation_id', currentConversation?.id || '');
-                formData.append('messages', JSON.stringify(messageHistory));
-                formData.append('temperature', '0.7');
-                formData.append('max_tokens', '2000');
-                formData.append('image', selectedImage);
+        if (err.message.includes('Failed to fetch')) setIsConnected(false);
+        
+        // Retirer le message utilisateur en cas d'erreur
+        setMessages(prev => prev.slice(0, -1));
 
-                console.log('Envoi du message avec image...');
-                const response = await fetch(`${API_BASE_URL}/api/chat/message-with-image`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    body: formData
-                });
-
-                if (!response.ok) {
-                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
-                    throw new Error(errorData.detail || 'Erreur du serveur');
-                }
-
-                const data = await response.json();
-
-                // Ajouter la réponse du bot
-                const botMessage = {
-                    id: newMessages.length + 1,
-                    text: data.response,
-                    sender: 'bot'
-                };
-
-                setMessages(prev => [...prev, botMessage]);
-                setError(null);
-            } else {
-                // Appel standard sans image
-                const response = await fetch(`${API_BASE_URL}/api/chat/message`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                        conversation_id: currentConversation?.id || null,
-                        messages: messageHistory,
-                        temperature: 0.7,
-                        max_tokens: 2000
-                    })
-                });
-
-                if (!response.ok) {
-                    const errorData = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
-                    throw new Error(errorData.detail || 'Erreur du serveur');
-                }
-
-                const data = await response.json();
-
-                // Ajouter la réponse du bot
-                const botMessage = {
-                    id: newMessages.length + 1,
-                    text: data.response,
-                    sender: 'bot'
-                };
-
-                setMessages(prev => [...prev, botMessage]);
-                setError(null);
-            }
-
-        } catch (err) {
-            console.error('Erreur:', err);
-            
-            let errorText = 'Erreur lors de la communication avec le serveur.';
-            
-            if (err.message.includes('Failed to fetch')) {
-                errorText = 'Impossible de se connecter. Vérifiez que le backend est lancé sur http://localhost:8000';
-                setIsConnected(false);
-            } else {
-                errorText = err.message || errorText;
-            }
-
-            setError(errorText);
-            
-            // Retirer le message utilisateur en cas d'erreur
-            setMessages(prev => prev.slice(0, -1));
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    } finally {
+        setIsLoading(false);
+    }
+};
     if (isChecking) {
         return (
             <>
